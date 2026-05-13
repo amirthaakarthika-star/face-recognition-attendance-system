@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FaceID System</title>
+<style>
+  :root {
+    --bg: #080c10;
+    --surface: #0d1117;
+    --surface2: #161b22;
+    --border: #2a3441;
+    --accent: #00e5a0;
+    --accent2: #0ea5e9;
+    --danger: #ff4757;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --green: #3fb950;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+    font-family: Arial, sans-serif;
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 18px 28px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(8, 12, 16, .95);
+  }
+
+  h1 { margin: 0; font-size: 24px; }
+  h1 span { color: var(--accent); }
+
+  main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 360px;
+    gap: 24px;
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 24px 28px;
+  }
+
+  .camera-wrap, .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  .camera-wrap {
+    position: relative;
+    aspect-ratio: 4 / 3;
+  }
+
+  #videoFeed {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .live {
+    position: absolute;
+    left: 12px;
+    top: 12px;
+    padding: 5px 10px;
+    border: 1px solid var(--accent);
+    border-radius: 999px;
+    color: var(--accent);
+    background: rgba(8, 12, 16, .8);
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  .sidebar { display: flex; flex-direction: column; gap: 16px; }
+
+  .tabs {
+    display: flex;
+    gap: 4px;
+    padding: 4px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+  }
+
+  .tab, .btn, .toggle-btn {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface2);
+    color: var(--text);
+    cursor: pointer;
+  }
+
+  .tab {
+    flex: 1;
+    padding: 9px;
+    color: var(--muted);
+  }
+
+  .tab.active {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+
+  .card-header {
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+    color: var(--muted);
+    font-weight: 700;
+    text-transform: uppercase;
+    font-size: 12px;
+    letter-spacing: .08em;
+  }
+
+  .card-body { padding: 16px; }
+
+  label {
+    display: block;
+    margin-bottom: 6px;
+    color: var(--muted);
+    font-size: 12px;
+    text-transform: uppercase;
+  }
+
+  input[type="text"], input[type="date"] {
+    width: 100%;
+    padding: 10px 12px;
+    margin-bottom: 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    outline: none;
+    background: var(--surface2);
+    color: var(--text);
+  }
+
+  .btn {
+    width: 100%;
+    padding: 11px 14px;
+    margin-top: 8px;
+    font-weight: 700;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--bg);
+  }
+
+  .btn-danger {
+    background: transparent;
+    border-color: var(--danger);
+    color: var(--danger);
+  }
+
+  .btn:disabled {
+    opacity: .55;
+    cursor: not-allowed;
+  }
+
+  .mode-toggle {
+    display: flex;
+    gap: 8px;
+    margin: 8px 0 12px;
+  }
+
+  .toggle-btn {
+    flex: 1;
+    padding: 8px;
+  }
+
+  .toggle-btn.active {
+    color: var(--accent2);
+    border-color: var(--accent2);
+  }
+
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  #regPreview, #capturedImg {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    object-fit: cover;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface2);
+    display: none;
+    margin-bottom: 10px;
+  }
+
+  #captureCanvas, #regFile { display: none; }
+
+  .status, .stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+  }
+
+  .pill, .stat, .face-item {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface2);
+    padding: 10px;
+  }
+
+  .pill.good { border-color: var(--green); color: var(--green); }
+  .pill.bad { border-color: var(--danger); color: var(--danger); }
+
+  .stat { text-align: center; }
+  .stat strong { display: block; color: var(--accent); font-size: 24px; }
+  .stat span { color: var(--muted); font-size: 12px; }
+
+  .faces-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 280px;
+    overflow: auto;
+  }
+
+  .face-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+
+  th, td {
+    text-align: left;
+    padding: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  th { color: var(--muted); }
+
+  #toasts {
+    position: fixed;
+    right: 20px;
+    bottom: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    z-index: 999;
+  }
+
+  .toast {
+    max-width: 360px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--accent2);
+    color: var(--accent2);
+    background: rgba(13, 17, 23, .95);
+  }
+
+  .toast.success { border-color: var(--green); color: var(--green); }
+  .toast.error { border-color: var(--danger); color: var(--danger); }
+
+  @media (max-width: 900px) {
+    main { grid-template-columns: 1fr; padding: 16px; }
+    header { flex-direction: column; align-items: flex-start; }
+    .status { width: 100%; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Face<span>ID</span> System</h1>
+  <div class="status">
+    <div class="pill" id="camPill">Camera</div>
+    <div class="pill" id="frPill">Face Rec</div>
+    <div class="pill"><span id="faceCountVal">0</span> Registered</div>
+  </div>
+</header>
+
+<main>
+  <section>
+    <div class="camera-wrap">
+      <div class="live">LIVE</div>
+      <img id="videoFeed" alt="Camera feed">
+    </div>
+
+    <div class="card" style="margin-top:16px;">
+      <div class="card-header">Detection</div>
+      <div class="card-body" id="detectionBar">Scanning...</div>
+    </div>
+
+    <div class="stats" style="margin-top:16px;">
+      <div class="stat"><strong id="statFaces">0</strong><span>Registered</span></div>
+      <div class="stat"><strong id="statToday">0</strong><span>Present Today</span></div>
+      <div class="stat"><strong id="statTotal">0</strong><span>Total Records</span></div>
+    </div>
+  </section>
+
+  <aside class="sidebar">
+    <div class="tabs">
+      <button class="tab active" data-tab="register">Register</button>
+      <button class="tab" data-tab="faces">Faces</button>
+      <button class="tab" data-tab="attendance">Log</button>
+    </div>
+
+    <section class="panel active" id="panel-register">
+      <div class="card">
+        <div class="card-header">Register New Face</div>
+        <div class="card-body">
+          <label for="regName">Full Name</label>
+          <input id="regName" type="text" placeholder="e.g. Alice Johnson" autocomplete="off">
+
+          <video id="regPreview" autoplay playsinline muted></video>
+          <canvas id="captureCanvas"></canvas>
+          <img id="capturedImg" alt="Captured face preview">
+
+          <div class="mode-toggle">
+            <button class="toggle-btn active" data-mode="stream">Live Feed</button>
+            <button class="toggle-btn" data-mode="webcam">Webcam</button>
+            <button class="toggle-btn" data-mode="file">Upload</button>
+          </div>
+
+          <input type="file" id="regFile" accept="image/jpeg,image/png,image/webp" capture="user">
+          <button class="btn" id="captureBtn" style="display:none;">Capture</button>
+          <button class="btn" id="fileBtn" style="display:none;">Choose Image</button>
+          <button class="btn btn-primary" id="registerBtn">Register Face</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" id="panel-faces">
+      <div class="card">
+        <div class="card-header">Registered Faces</div>
+        <div class="card-body">
+          <button class="btn" id="refreshFacesBtn">Refresh</button>
+          <div class="faces-list" id="facesList"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" id="panel-attendance">
+      <div class="card">
+        <div class="card-header">Attendance Log</div>
+        <div class="card-body">
+          <input type="date" id="dateFilter">
+          <button class="btn" id="filterAttendanceBtn">Filter</button>
+          <button class="btn" id="allAttendanceBtn">All</button>
+          <table>
+            <thead><tr><th>Name</th><th>Time</th><th>Status</th></tr></thead>
+            <tbody id="attBody"></tbody>
+          </table>
+          <button class="btn btn-danger" id="clearAttendanceBtn">Clear All Records</button>
+        </div>
+      </div>
+    </section>
+  </aside>
+</main>
+
+<div id="toasts"></div>
+
+<script>
+const API_BASE = 'http://localhost:5050';
+
+let currentMode = 'stream';
+let webcamStream = null;
+let capturedBlob = null;
+
+document.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('videoFeed').src = API_BASE + '/video_feed';
+
+  document.querySelectorAll('.tab').forEach(btn => {
+    btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+  });
+
+  document.querySelectorAll('.toggle-btn').forEach(btn => {
+    btn.addEventListener('click', () => setMode(btn.dataset.mode));
+  });
+
+  document.getElementById('registerBtn').addEventListener('click', registerFace);
+  document.getElementById('captureBtn').addEventListener('click', captureWebcam);
+  document.getElementById('fileBtn').addEventListener('click', () => document.getElementById('regFile').click());
+  document.getElementById('regFile').addEventListener('change', handleFileSelect);
+  document.getElementById('refreshFacesBtn').addEventListener('click', loadFaces);
+  document.getElementById('filterAttendanceBtn').addEventListener('click', loadAttendance);
+  document.getElementById('allAttendanceBtn').addEventListener('click', clearDateFilter);
+  document.getElementById('clearAttendanceBtn').addEventListener('click', clearAttendance);
+
+  loadStatus();
+  loadFaces();
+  loadAttendance();
+  setInterval(loadStatus, 5000);
+  setInterval(updateDetectionBar, 1500);
+});
+
+async function apiFetch(path, options = {}) {
+  const resp = await fetch(API_BASE + path, options);
+  const text = await resp.text();
+  let data;
+
+  try {
+    data = text ? JSON.parse(text) : {};
+  } catch {
+    throw new Error('Server returned HTML instead of JSON. Make sure python app.py is running on port 5050.');
+  }
+
+  if (!resp.ok) {
+    throw new Error(data.error || data.message || 'Request failed');
+  }
+
+  return data;
+}
+
+function switchTab(tab) {
+  document.querySelectorAll('.tab').forEach(btn => btn.classList.toggle('active', btn.dataset.tab === tab));
+  document.querySelectorAll('.panel').forEach(panel => panel.classList.remove('active'));
+  document.getElementById('panel-' + tab).classList.add('active');
+  if (tab === 'faces') loadFaces();
+  if (tab === 'attendance') loadAttendance();
+}
+
+function setMode(mode) {
+  currentMode = mode;
+  capturedBlob = null;
+  document.getElementById('capturedImg').style.display = 'none';
+  document.getElementById('regFile').value = '';
+
+  document.querySelectorAll('.toggle-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.mode === mode);
+  });
+
+  document.getElementById('captureBtn').style.display = mode === 'webcam' ? 'block' : 'none';
+  document.getElementById('fileBtn').style.display = mode === 'file' ? 'block' : 'none';
+
+  if (webcamStream && mode !== 'webcam') {
+    webcamStream.getTracks().forEach(track => track.stop());
+    webcamStream = null;
+  }
+
+  const preview = document.getElementById('regPreview');
+  preview.style.display = mode === 'webcam' ? 'block' : 'none';
+  if (mode === 'webcam') startWebcam();
+}
+
+async function startWebcam() {
+  try {
+    webcamStream = await navigator.mediaDevices.getUserMedia({ video: true });
+    document.getElementById('regPreview').srcObject = webcamStream;
+  } catch (e) {
+    toast('Cannot access webcam: ' + e.message, 'error');
+  }
+}
+
+function captureWebcam() {
+  const video = document.getElementById('regPreview');
+  const canvas = document.getElementById('captureCanvas');
+  canvas.width = video.videoWidth || 640;
+  canvas.height = video.videoHeight || 480;
+  canvas.getContext('2d').drawImage(video, 0, 0);
+
+  canvas.toBlob(blob => {
+    if (!blob) {
+      toast('Capture failed. Try again.', 'error');
+      return;
+    }
+
+    capturedBlob = blob;
+    const img = document.getElementById('capturedImg');
+    img.src = URL.createObjectURL(blob);
+    img.style.display = 'block';
+  }, 'image/jpeg', 0.92);
+}
+
+function handleFileSelect(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  if (!file.type.startsWith('image/')) {
+    toast('Please select an image file', 'error');
+    event.target.value = '';
+    return;
+  }
+
+  capturedBlob = file;
+  const img = document.getElementById('capturedImg');
+  img.src = URL.createObjectURL(file);
+  img.style.display = 'block';
+}
+
+async function registerFace() {
+  const name = document.getElementById('regName').value.trim();
+  if (!name) {
+    toast('Please enter a name', 'error');
+    return;
+  }
+
+  if (currentMode !== 'stream' && !capturedBlob) {
+    toast('Please capture or upload an image first', 'error');
+    return;
+  }
+
+  const btn = document.getElementById('registerBtn');
+  btn.disabled = true;
+  btn.textContent = 'Registering...';
+
+  try {
+    const body = { name };
+    if (currentMode !== 'stream') {
+      body.image = await blobToBase64(capturedBlob);
+    }
+
+    const data = await apiFetch('/api/register_face', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+
+    toast(data.message || 'Registered successfully', 'success');
+    document.getElementById('regName').value = '';
+    capturedBlob = null;
+    document.getElementById('capturedImg').style.display = 'none';
+    document.getElementById('regFile').value = '';
+    loadFaces();
+    loadStatus();
+  } catch (e) {
+    toast('Register error: ' + e.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Register Face';
+  }
+}
+
+function blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(',')[1]);
+    reader.onerror = () => reject(new Error('Could not read image'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function loadFaces() {
+  try {
+    const data = await apiFetch('/api/faces');
+    const list = document.getElementById('facesList');
+
+    if (!data.faces || data.faces.length === 0) {
+      list.textContent = 'No faces registered yet';
+      return;
+    }
+
+    list.innerHTML = '';
+    data.faces.forEach(name => {
+      const row = document.createElement('div');
+      row.className = 'face-item';
+
+      const label = document.createElement('span');
+      label.textContent = name;
+
+      const del = document.createElement('button');
+      del.className = 'btn btn-danger';
+      del.style.width = 'auto';
+      del.style.margin = '0';
+      del.textContent = 'Delete';
+      del.addEventListener('click', () => deleteFace(name));
+
+      row.append(label, del);
+      list.appendChild(row);
+    });
+  } catch (e) {
+    console.error(e);
+  }
+}
+
+async function deleteFace(name) {
+  if (!confirm('Delete face data for "' + name + '"?')) return;
+
+  try {
+    const data = await apiFetch('/api/delete_face', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name })
+    });
+
+    toast(data.message || 'Deleted', 'success');
+    loadFaces();
+    loadStatus();
+  } catch (e) {
+    toast('Delete error: ' + e.message, 'error');
+  }
+}
+
+async function loadAttendance() {
+  const dateFilter = document.getElementById('dateFilter').value;
+  const path = dateFilter ? '/api/attendance?date=' + encodeURIComponent(dateFilter) : '/api/attendance';
+
+  try {
+    const data = await apiFetch(path);
+    const tbody = document.getElementById('attBody');
+    tbody.innerHTML = '';
+
+    const rows = [];
+    Object.entries(data.attendance || {}).forEach(([name, times]) => {
+      times.forEach(time => rows.push({ name, time }));
+    });
+
+    rows.sort((a, b) => b.time.localeCompare(a.time));
+
+    if (!rows.length) {
+      const tr = document.createElement('tr');
+      const td = document.createElement('td');
+      td.colSpan = 3;
+      td.textContent = 'No records found';
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+      return;
+    }
+
+    rows.forEach(row => {
+      const tr = document.createElement('tr');
+      [row.name, row.time, 'Present'].forEach(value => {
+        const td = document.createElement('td');
+        td.textContent = value;
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    });
+  } catch (e) {
+    console.error(e);
+  }
+}
+
+function clearDateFilter() {
+  document.getElementById('dateFilter').value = '';
+  loadAttendance();
+}
+
+async function clearAttendance() {
+  if (!confirm('Clear ALL attendance records?')) return;
+
+  try {
+    const data = await apiFetch('/api/attendance/clear', { method: 'POST' });
+    toast(data.message || 'Cleared', 'success');
+    loadAttendance();
+    loadStatus();
+  } catch (e) {
+    toast('Clear error: ' + e.message, 'error');
+  }
+}
+
+async function loadStatus() {
+  try {
+    const data = await apiFetch('/api/status');
+    document.getElementById('camPill').className = 'pill ' + (data.camera ? 'good' : 'bad');
+    document.getElementById('frPill').className = 'pill ' + (data.face_recognition_available ? 'good' : 'bad');
+    document.getElementById('faceCountVal').textContent = data.registered_faces || 0;
+    document.getElementById('statFaces').textContent = data.registered_faces || 0;
+    document.getElementById('statTotal').textContent = data.attendance_records || 0;
+
+    const today = await apiFetch('/api/attendance/today');
+    document.getElementById('statToday').textContent = today.count || 0;
+  } catch (e) {
+    console.error(e);
+  }
+}
+
+async function updateDetectionBar() {
+  try {
+    const data = await apiFetch('/api/capture_frame');
+    const bar = document.getElementById('detectionBar');
+
+    if (!data.faces || data.faces.length === 0) {
+      bar.textContent = 'No faces detected...';
+      return;
+    }
+
+    bar.textContent = data.faces
+      .map(face => `${face.name} ${face.confidence ? Math.round(face.confidence * 100) + '%' : ''}`)
+      .join(' | ');
+
+    if (data.faces.some(face => face.new_attendance)) {
+      loadStatus();
+    }
+  } catch {
+    document.getElementById('detectionBar').textContent = 'Waiting for server...';
+  }
+}
+
+function toast(message, type = 'info') {
+  const el = document.createElement('div');
+  el.className = 'toast ' + type;
+  el.textContent = message;
+  document.getElementById('toasts').appendChild(el);
+  setTimeout(() => el.remove(), 3500);
+}
+</script>
+</body>
+</html>
